@@ -42,6 +42,19 @@ class AutoConfigBuilder:
         return f"runs/{clean_model}_{timestamp}"
 
     @staticmethod
+    def config_benchmark(path: str) -> str:
+        """Read the benchmark from full or partial user YAML before preflight."""
+        with open(path, encoding="utf-8") as stream:
+            data = yaml.safe_load(stream)
+        if not isinstance(data, dict):
+            raise ValueError(f"'{path}' must contain a configuration mapping.")
+        if isinstance(data.get("benchmark"), dict):
+            return data["benchmark"].get("name", "gsm8k")
+        if isinstance(data.get("evaluation"), dict):
+            return data["evaluation"].get("benchmark", "gsm8k")
+        return "gsm8k"
+
+    @staticmethod
     def load_resolved_config(path: str) -> tuple[Any, PruningStrategy]:
         """Load the saved strategy configuration without applying launch defaults."""
         with open(path, encoding="utf-8") as stream:
@@ -72,7 +85,7 @@ class AutoConfigBuilder:
     def build(
         cls,
         model_id: str,
-        benchmark: str = "gsm8k",
+        benchmark: Optional[str] = None,
         retain: float = 0.99,
         preset: OptimizationPreset | str = OptimizationPreset.BALANCED,
         strategy: PruningStrategy | str = PruningStrategy.AUTO,
@@ -101,6 +114,8 @@ class AutoConfigBuilder:
         os.makedirs(resolved_output, exist_ok=True)
 
         # Handle custom dataset onboarding (UX Release C)
+        benchmark_override = benchmark is not None or dataset is not None
+        benchmark = benchmark or "gsm8k"
         effective_benchmark = benchmark
         calib_data_name = calibration_dataset or ("openai/gsm8k" if benchmark == "gsm8k" else benchmark)
 
@@ -180,6 +195,13 @@ class AutoConfigBuilder:
             cfg.model.device = resolved_device
             cfg.pruning.retention = retain
             cfg.output_dir = resolved_output
+            cfg.reports_dir = os.path.join(resolved_output, "reports")
+            if benchmark_override:
+                cfg.evaluation.benchmark = effective_benchmark
+            if calibration_dataset is not None or dataset is not None:
+                cfg.calibration.dataset_name = calib_data_name
+            if batch_size is not None:
+                cfg.evaluation.batch_size = batch_size
             if max_iterations:
                 cfg.pruning.max_iterations = max_iterations
             return cfg, resolved_strategy, preset_cfg, resolved_device, resolved_output
@@ -220,6 +242,13 @@ class AutoConfigBuilder:
             cfg.model.device = resolved_device
             cfg.pruning.retention = retain
             cfg.output_dir = resolved_output
+            cfg.reports_dir = os.path.join(resolved_output, "reports")
+            if benchmark_override:
+                cfg.evaluation.benchmark = effective_benchmark
+            if calibration_dataset is not None or dataset is not None:
+                cfg.calibration.dataset_name = calib_data_name
+            if batch_size is not None:
+                cfg.evaluation.batch_size = batch_size
             return cfg, resolved_strategy, preset_cfg, resolved_device, resolved_output
 
         elif resolved_strategy == PruningStrategy.BLOCK:
@@ -251,6 +280,11 @@ class AutoConfigBuilder:
             cfg.model.device = resolved_device
             cfg.pruning.retain = retain
             cfg.output_dir = resolved_output
+            cfg.reports_dir = os.path.join(resolved_output, "reports")
+            if benchmark_override:
+                cfg.benchmark.name = effective_benchmark
+            if max_iterations is not None:
+                cfg.pruning.max_iterations = max_iterations
             return cfg, resolved_strategy, preset_cfg, resolved_device, resolved_output
 
         raise ValueError(f"Unsupported resolved strategy: '{resolved_strategy}'")

@@ -461,7 +461,7 @@ def run(
 @app.command(name="optimize")
 def optimize_cmd(
     model: str = typer.Argument(..., help="Hugging Face model ID or local directory to optimize"),
-    benchmark: str = typer.Option("gsm8k", "--benchmark", "-b", help="Benchmark guiding pruning (e.g. gsm8k, arc_easy)"),
+    benchmark: Optional[str] = typer.Option(None, "--benchmark", "-b", help="Benchmark guiding pruning (default: config value or gsm8k)"),
     dataset: Optional[str] = typer.Option(None, "--dataset", "-D", help="Custom evaluation dataset path (.jsonl, .csv, .parquet) or Hugging Face dataset ID"),
     input_column: Optional[str] = typer.Option(None, "--input-column", help="Explicit input/prompt column name"),
     target_column: Optional[str] = typer.Option(None, "--target-column", help="Explicit target/gold answer column name"),

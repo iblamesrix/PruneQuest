@@ -35,7 +35,7 @@ class PruneQuestResult:
 
 def optimize(
     model: str = "Qwen/Qwen2.5-Math-1.5B-Instruct",
-    benchmark: str = "gsm8k",
+    benchmark: Optional[str] = None,
     retain: float = 0.99,
     preset: OptimizationPreset | str = "balanced",
     strategy: PruningStrategy | str = "auto",
@@ -63,6 +63,8 @@ def optimize(
     and exports a verified, reloadable checkpoint.
 
     Supports custom datasets (JSON, JSONL, CSV, Parquet, Hugging Face) without manual YAML configuration.
+    An omitted benchmark uses the config value, or gsm8k without a config.
+    Explicit benchmark/dataset arguments override the config; reports follow the output directory.
 
     Example:
         >>> from prunequest import optimize
